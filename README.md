@@ -174,8 +174,6 @@ Deletes all stored transaction records.
 
 Harikrishna
 
-Artificial Intelligence & Machine Learning Developer
-
 ---
 
 ## License
