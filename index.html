@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Fraud Detection Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Segoe UI',sans-serif;
+}
+
+body{
+background:linear-gradient(135deg,#0f172a,#1e293b);
+color:white;
+padding:20px;
+min-height:100vh;
+}
+
+h1{
+text-align:center;
+margin-bottom:20px;
+}
+
+.container{
+display:grid;
+grid-template-columns:350px 1fr;
+gap:20px;
+}
+
+.card{
+background:rgba(255,255,255,0.08);
+padding:20px;
+border-radius:15px;
+backdrop-filter:blur(10px);
+}
+
+input,select{
+width:100%;
+padding:12px;
+margin-top:10px;
+border:none;
+border-radius:8px;
+}
+
+button{
+width:100%;
+padding:12px;
+margin-top:10px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.predict{
+background:#22c55e;
+color:white;
+}
+
+.clear{
+background:#ef4444;
+color:white;
+}
+
+.export{
+background:#3b82f6;
+color:white;
+}
+
+.pdf{
+background:#f59e0b;
+color:white;
+}
+
+.stats{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:15px;
+margin-bottom:20px;
+}
+
+.stat{
+background:rgba(255,255,255,0.08);
+padding:15px;
+border-radius:10px;
+text-align:center;
+}
+
+#result,
+#ai,
+#insight{
+margin-top:15px;
+padding:15px;
+border-radius:10px;
+background:#111827;
+}
+
+.chart-box{
+    height:220px;
+    width:100%;
+    position:relative;
+}
+
+canvas{
+    background:white;
+    border-radius:10px;
+    padding:10px;
+    margin-top:15px;
+    max-height:220px;
+}
+
+.risk-bar{
+width:100%;
+height:25px;
+background:#ddd;
+border-radius:20px;
+overflow:hidden;
+margin-top:15px;
+}
+
+.risk-fill{
+height:100%;
+width:0%;
+transition:1s;
+}
+
+#riskText{
+text-align:center;
+margin-top:10px;
+}
+
+table{
+width:100%;
+margin-top:20px;
+border-collapse:collapse;
+}
+
+th,td{
+padding:10px;
+border-bottom:1px solid rgba(255,255,255,0.1);
+}
+
+canvas{
+background:white;
+border-radius:10px;
+padding:10px;
+margin-top:15px;
+}
+
+#searchBox{
+margin-bottom:15px;
+}
+
+@media(max-width:900px){
+
+.container{
+grid-template-columns:1fr;
+}
+
+.stats{
+grid-template-columns:1fr;
+}
+
+}
+
+
+</style>
+
+</head>
+
+<body>
+
+<h1>AI Fraud Detection Dashboard</h1>
+
+<div class="container">
+
+<div class="card">
+
+<h2>Transaction Input</h2>
+
+<input id="step" placeholder="Step">
+
+<select id="type">
+<option value="0">PAYMENT</option>
+<option value="1">TRANSFER</option>
+<option value="2">CASH_OUT</option>
+<option value="3">DEBIT</option>
+<option value="4">CASH_IN</option>
+</select>
+
+<input id="amount" placeholder="Amount">
+<input id="oldbalanceOrg" placeholder="Old Balance Org">
+<input id="newbalanceOrig" placeholder="New Balance Orig">
+<input id="oldbalanceDest" placeholder="Old Balance Dest">
+<input id="newbalanceDest" placeholder="New Balance Dest">
+<input id="isFlaggedFraud" placeholder="Flagged Fraud (0 or 1)">
+
+<button class="predict" onclick="predictTransaction()">
+Predict Transaction
+</button>
+
+<button class="clear" onclick="clearHistory()">
+Clear History
+</button>
+
+<button class="export" onclick="exportCSV()">
+Export CSV
+</button>
+
+<button class="pdf" onclick="downloadPDF()">
+Download PDF
+</button>
+
+<button class="clear" onclick="loadAlerts()">
+    View Alerts
+    </button>
+
+<div id="result">
+Prediction Result
+</div>
+
+<div class="risk-bar">
+<div id="riskFill" class="risk-fill"></div>
+</div>
+
+<h3 id="riskText">Risk Level</h3>
+
+<div id="ai">
+AI Recommendation
+</div>
+
+<div id="insight">
+AI Insight
+</div>
+
+</div>
+
+<div>
+
+<div class="stats">
+
+<div class="stat">
+<h3>Total</h3>
+<h2 id="total">0</h2>
+</div>
+
+<div class="stat">
+<h3>Fraud</h3>
+<h2 id="fraud">0</h2>
+</div>
+
+<div class="stat">
+<h3>Legitimate</h3>
+<h2 id="legit">0</h2>
+</div>
+
+</div>
+
+<div class="card">
+    <h2>Fraud Statistics</h2>
+
+    <div class="chart-box">
+        <canvas id="pieChart"></canvas>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Fraud Trend</h2>
+
+    <div class="chart-box">
+        <canvas id="trendChart"></canvas>
+    </div>
+</div>
+
+<div class="card">
+
+    <h2>🚨 Fraud Alerts</h2>
+    
+    <div id="alerts">
+    
+    No Alerts Found
+    
+    </div>
+    
+    </div>
+
+<div class="card">
+
+<h2>Transaction History</h2>
+
+<input
+id="searchBox"
+placeholder="Search Transactions"
+onkeyup="searchTable()">
+
+<table>
+
+<thead>
+
+<tr>
+<th>Prediction</th>
+<th>Risk</th>
+<th>Amount</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="history">
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+    let pieChart = new Chart(
+    document.getElementById("pieChart"),
+    {
+        type: "pie",
+        data: {
+            labels: ["Fraud", "Legitimate"],
+            datasets: [{
+                data: [0, 0]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    }
+);
+
+let trendChart = new Chart(
+    document.getElementById("trendChart"),
+    {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [{
+                label: "Fraud Cases",
+                data: []
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    }
+);
+
+async function predictTransaction(){
+
+    const payload = {
+
+        step: Number(document.getElementById("step").value),
+        type: Number(document.getElementById("type").value),
+        amount: Number(document.getElementById("amount").value),
+        oldbalanceOrg: Number(document.getElementById("oldbalanceOrg").value),
+        newbalanceOrig: Number(document.getElementById("newbalanceOrig").value),
+        oldbalanceDest: Number(document.getElementById("oldbalanceDest").value),
+        newbalanceDest: Number(document.getElementById("newbalanceDest").value),
+        isFlaggedFraud: Number(document.getElementById("isFlaggedFraud").value)
+
+    }
+
+    const response = await fetch(
+        "http://127.0.0.1:8000/predict",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        }
+    )
+
+    const data = await response.json()
+
+    document.getElementById("result").innerHTML =
+
+    `
+    <h3>${data.Prediction}</h3>
+    <br>
+    Risk Score: ${data.RiskScore}
+    <br>
+    Amount: ₹${data.Amount}
+    `
+
+    let score = parseFloat(data.RiskScore)
+
+    document.getElementById("riskFill").style.width =
+        score + "%"
+
+    if(data.RiskLevel === "HIGH"){
+
+        document.getElementById("riskFill").style.background = "red"
+
+    }
+    else if(data.RiskLevel === "MEDIUM"){
+
+        document.getElementById("riskFill").style.background = "orange"
+
+    }
+    else{
+
+        document.getElementById("riskFill").style.background = "green"
+
+    }
+
+    document.getElementById("riskText").innerHTML =
+        "Risk Level : " + data.RiskLevel
+
+    document.getElementById("ai").innerHTML =
+        "🤖 " + data.AIRecommendation
+
+    await loadStats()
+    await loadHistory()
+    await loadInsights()
+    await loadTrend()
+    await loadAlerts()
+
+    if(data.RiskLevel === "HIGH"){
+        alert("🚨 HIGH RISK FRAUD DETECTED!")
+    }
+}
+
+async function loadStats(){
+
+    const response =
+    await fetch("http://127.0.0.1:8000/stats")
+
+    const data =
+    await response.json()
+
+    document.getElementById("total").innerText =
+        data.total
+
+    document.getElementById("fraud").innerText =
+        data.fraud
+
+    document.getElementById("legit").innerText =
+        data.legit
+
+    pieChart.data.datasets[0].data = [
+        data.fraud,
+        data.legit
+    ]
+
+    pieChart.update()
+}
+
+async function loadHistory(){
+
+    const response =
+    await fetch("http://127.0.0.1:8000/history")
+
+    const data =
+    await response.json()
+
+    let table =
+    document.getElementById("history")
+
+    table.innerHTML = ""
+
+    data.reverse().forEach(item => {
+
+        table.innerHTML +=
+
+        `
+        <tr>
+            <td>${item.Prediction}</td>
+            <td>${item.RiskScore}</td>
+            <td>${item.Amount}</td>
+            <td>${item.Timestamp}</td>
+        </tr>
+        `
+    })
+}
+
+async function loadInsights(){
+
+    const response =
+    await fetch(
+        "http://127.0.0.1:8000/ai-insights"
+    )
+
+    const data =
+    await response.json()
+
+    document.getElementById(
+        "insight"
+    ).innerHTML =
+
+    `
+    <h3>🤖 AI Insights</h3>
+
+    Fraud Rate:
+    ${data.FraudRate || "0%"}
+
+    <br><br>
+
+    ${data.Insight || ""}
+    `
+}
+
+async function loadTrend(){
+
+    const response =
+    await fetch(
+        "http://127.0.0.1:8000/fraud-trend"
+    )
+
+    const data =
+    await response.json()
+
+    trendChart.data.labels =
+        Object.keys(data)
+
+    trendChart.data.datasets[0].data =
+        Object.values(data)
+
+    trendChart.update()
+}
+
+async function loadAlerts(){
+
+    const response =
+    await fetch(
+        "http://127.0.0.1:8000/alerts"
+    )
+
+    const data =
+    await response.json()
+
+    let html = ""
+
+    data.reverse().forEach(item => {
+
+        html += `
+        <div style="
+            background:#dc2626;
+            color:white;
+            padding:10px;
+            margin-bottom:10px;
+            border-radius:10px;
+        ">
+            🚨 ${item.message}
+            <br>
+            Amount: ₹${item.amount}
+            <br>
+            ${item.timestamp}
+        </div>
+        `
+    })
+
+    document.getElementById(
+        "alerts"
+    ).innerHTML =
+    html || "No Alerts Found"
+}
+
+function searchTable(){
+
+    let input =
+    document.getElementById(
+        "searchBox"
+    ).value.toLowerCase()
+
+    let rows =
+    document.querySelectorAll(
+        "#history tr"
+    )
+
+    rows.forEach(row => {
+
+        row.style.display =
+        row.innerText
+        .toLowerCase()
+        .includes(input)
+        ? ""
+        : "none"
+
+    })
+}
+
+async function clearHistory(){
+
+    await fetch(
+        "http://127.0.0.1:8000/clear",
+        {
+            method:"DELETE"
+        }
+    )
+
+    loadStats()
+    loadHistory()
+    loadTrend()
+    loadAlerts()
+}
+
+function exportCSV(){
+
+    window.open(
+        "http://127.0.0.1:8000/export"
+    )
+}
+
+function downloadPDF(){
+
+    window.open(
+        "http://127.0.0.1:8000/download-report"
+    )
+}
+
+loadStats()
+loadHistory()
+loadInsights()
+loadTrend()
+loadAlerts()
+</script>
+
+
+</body>
+</html>
